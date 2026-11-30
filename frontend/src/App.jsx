@@ -1,5 +1,6 @@
-import RegistrationPage from "./pages/registration/RegistrationPage";
+
 import { Routes, Route, useNavigate } from "react-router-dom";
+
 import {
   HardHat,
   Users,
@@ -12,8 +13,11 @@ import {
   Mic,
 } from "lucide-react";
 
-//const brand = "#54245E";
+import RegistrationPage from "./pages/registration/RegistrationPage";
+import WelcomePage from "./pages/WelcomePage";
+import WorkerPage from "./pages/WorkerPage";
 
+// Shared layout
 function Layout({ children }) {
   return (
     <div className="min-h-screen bg-[#f8f6fa]">
@@ -23,10 +27,12 @@ function Layout({ children }) {
             <div className="bg-[#54245E] text-white rounded-lg p-2">
               <BriefcaseBusiness size={23} />
             </div>
+
             <span className="text-2xl font-bold tracking-tight text-[#54245E]">
               KAAM
             </span>
           </div>
+
           <span className="hidden sm:block text-sm text-gray-500">
             Your Work Deserves an Identity
           </span>
@@ -44,6 +50,7 @@ function Layout({ children }) {
   );
 }
 
+// Reusable choice card
 function ChoiceCard({
   icon: Icon,
   title,
@@ -53,6 +60,7 @@ function ChoiceCard({
 }) {
   return (
     <div className="bg-white border border-gray-200 rounded-2xl p-7 md:p-9 shadow-sm hover:shadow-lg hover:border-[#54245E]/40 transition duration-300 flex flex-col">
+
       <div className="w-14 h-14 rounded-xl bg-[#54245E]/10 text-[#54245E] flex items-center justify-center mb-5">
         <Icon size={29} strokeWidth={1.8} />
       </div>
@@ -66,6 +74,7 @@ function ChoiceCard({
       </p>
 
       <button
+        type="button"
         onClick={onClick}
         className="mt-7 w-full bg-[#54245E] hover:bg-[#401847] text-white rounded-xl py-3.5 px-5 font-semibold flex items-center justify-center gap-2 transition"
       >
@@ -76,12 +85,14 @@ function ChoiceCard({
   );
 }
 
-function WelcomePage() {
+// Main Home Page
+function HomePage() {
   const navigate = useNavigate();
 
   return (
     <Layout>
       <div className="max-w-3xl mx-auto text-center mb-10 md:mb-14">
+
         <div className="inline-flex items-center gap-2 bg-[#54245E]/10 text-[#54245E] px-4 py-2 rounded-full text-sm font-medium mb-5">
           <Mic size={17} />
           Voice-first Professional Identity
@@ -98,6 +109,7 @@ function WelcomePage() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
+
         <ChoiceCard
           icon={HardHat}
           title="I'm a Worker"
@@ -113,6 +125,7 @@ function WelcomePage() {
           buttonText="Continue as Customer"
           onClick={() => navigate("/customer")}
         />
+
       </div>
 
       <div className="max-w-4xl mx-auto mt-10 flex items-center justify-center gap-2 text-sm text-gray-500">
@@ -123,12 +136,15 @@ function WelcomePage() {
   );
 }
 
-function WorkerPage() {
+// Worker Selection Page
+// This is different from the actual Worker Dashboard.
+function WorkerSelectionPage() {
   const navigate = useNavigate();
 
   return (
     <Layout>
       <button
+        type="button"
         onClick={() => navigate("/")}
         className="flex items-center gap-2 text-[#54245E] font-medium mb-9 hover:underline"
       >
@@ -137,6 +153,7 @@ function WorkerPage() {
       </button>
 
       <div className="text-center max-w-2xl mx-auto mb-10">
+
         <div className="mx-auto w-16 h-16 rounded-2xl bg-[#54245E]/10 text-[#54245E] flex items-center justify-center mb-5">
           <HardHat size={34} />
         </div>
@@ -152,6 +169,7 @@ function WorkerPage() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
+
         <ChoiceCard
           icon={UserPlus}
           title="New User Registration"
@@ -165,20 +183,24 @@ function WorkerPage() {
           title="Existing Worker Login"
           description="Already registered? Access your KAAM account using your unique KAAM ID or registered mobile number."
           buttonText="Login to KAAM"
-          onClick={() => navigate("/worker/login")}
+          onClick={() => navigate("/worker/welcome")}
         />
+
       </div>
     </Layout>
   );
 }
 
+// Placeholder pages
 function DestinationPage({ title, description }) {
   const navigate = useNavigate();
 
   return (
     <Layout>
       <div className="max-w-xl mx-auto text-center py-10">
+
         <button
+          type="button"
           onClick={() => navigate(-1)}
           className="flex items-center gap-2 text-[#54245E] font-medium mb-12"
         >
@@ -201,17 +223,53 @@ function DestinationPage({ title, description }) {
         <div className="mt-8 bg-white border border-gray-200 rounded-xl p-5 text-sm text-gray-500">
           This section is reserved for the next development stage.
         </div>
+
       </div>
     </Layout>
   );
 }
 
+// Application Routes
 function App() {
   return (
     <Routes>
-      <Route path="/" element={<WelcomePage />} />
-      <Route path="/worker" element={<WorkerPage />} />
 
+      {/* Main entry page */}
+      <Route
+        path="/"
+        element={<HomePage />}
+      />
+
+      {/* Worker registration/login selection */}
+      <Route
+        path="/worker"
+        element={<WorkerSelectionPage />}
+      />
+
+      {/* Worker registration */}
+      <Route
+        path="/worker/register"
+        element={<RegistrationPage />}
+      />
+
+      {/* Existing worker login */}
+      <Route
+        path="/worker/welcome"
+        element={<WelcomePage />}
+      />
+
+      <Route
+        path="/worker/login"
+        element={<WelcomePage />}
+      />
+
+      {/* Actual worker dashboard */}
+      <Route
+        path="/worker/dashboard"
+        element={<WorkerPage />}
+      />
+
+      {/* Customer page */}
       <Route
         path="/customer"
         element={
@@ -222,21 +280,7 @@ function App() {
         }
       />
 
-      <Route
-        path="/worker/register"
-        element={<RegistrationPage />}
-      />
-
-      <Route
-        path="/worker/login"
-        element={
-          <DestinationPage
-            title="Existing Worker Login"
-            description="You will be able to enter your KAAM ID or registered mobile number and verify access through OTP."
-          />
-        }
-      />
-
+      {/* Invalid routes */}
       <Route
         path="*"
         element={
@@ -246,6 +290,7 @@ function App() {
           />
         }
       />
+
     </Routes>
   );
 }
