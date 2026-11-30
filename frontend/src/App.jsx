@@ -16,6 +16,7 @@ import {
 import RegistrationPage from "./pages/registration/RegistrationPage";
 import WelcomePage from "./pages/WelcomePage";
 import WorkerPage from "./pages/WorkerPage";
+import CustomerPage from "./pages/CustomerPage";
 
 // Shared layout
 function Layout({ children }) {
@@ -270,15 +271,7 @@ function App() {
       />
 
       {/* Customer page */}
-      <Route
-        path="/customer"
-        element={
-          <DestinationPage
-            title="Customer Access"
-            description="Welcome to KAAM. The customer-facing experience will be developed in the next stage. No login or registration is required."
-          />
-        }
-      />
+      <Route path="/customer" element={<CustomerPage />} />
 
       {/* Invalid routes */}
       <Route
