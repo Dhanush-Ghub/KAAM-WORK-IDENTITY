@@ -17,7 +17,8 @@ import ProfessionalDetails from "./ProfessionalDetails";
 import IdentityVerification from "./IdentityVerification";
 import FloatingVoiceButton from "../../components/voice/FloatingVoiceButton";
 
-// Keep these components outside RegistrationPage.
+const API_BASE = import.meta.env.DEV ? "http://localhost:8000" : "";
+
 function Section({ title, icon: Icon, children }) {
   return (
     <section className="rounded-xl border border-gray-200 bg-white p-4 sm:p-5">
@@ -37,7 +38,11 @@ function Detail({ label, value }) {
     displayValue = value.join(", ");
   }
 
-  if (displayValue === null || displayValue === undefined || displayValue === "") {
+  if (
+    displayValue === null ||
+    displayValue === undefined ||
+    displayValue === ""
+  ) {
     displayValue = "Not provided";
   }
 
@@ -72,16 +77,6 @@ const steps = [
   "Review & Submit",
 ];
 
-// Prototype-only ID generator.
-// Production KAAM IDs must be generated and stored by the backend.
-function generateDemoKaamId() {
-  const randomPart = globalThis.crypto?.randomUUID
-    ? globalThis.crypto.randomUUID().replaceAll("-", "").slice(0, 12)
-    : Math.random().toString(36).slice(2, 14);
-
-  return `KAAM-${randomPart.toUpperCase()}`;
-}
-
 export default function RegistrationPage() {
   const navigate = useNavigate();
 
@@ -98,6 +93,8 @@ export default function RegistrationPage() {
 
   const [completed, setCompleted] = useState(false);
   const [kaamId, setKaamId] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
   const selectedLanguageName =
     languages.find((language) => language.code === selectedLanguage)?.name ||
@@ -108,15 +105,75 @@ export default function RegistrationPage() {
     setAccuracyTimestamp(checked ? new Date().toISOString() : "");
   };
 
-  const handleSubmit = () => {
-    if (!accuracyConsent) return;
+  // Save the worker profile in the actual KAAM backend.
+  const handleSubmit = async () => {
+    if (!accuracyConsent || saving) return;
 
-    // Temporary ID for the frontend prototype.
-    // Replace this with the KAAM ID returned by the backend API.
-    const generatedId = generateDemoKaamId();
+    setSaving(true);
+    setSubmitError("");
 
-    setKaamId(generatedId);
-    setCompleted(true);
+    const skills = professionalDetails.skills || [];
+
+    const payload = {
+      full_name: personalDetails.full_name || "",
+      mobile_number: mobile,
+      profession: professionalDetails.profession || "",
+      skills: Array.isArray(skills)
+        ? skills
+        : String(skills)
+            .split(",")
+            .map((skill) => skill.trim())
+            .filter(Boolean),
+      experience_years: String(
+        professionalDetails.experience ||
+        professionalDetails.experience_years ||
+        ""
+      ),
+      state: personalDetails.state || "Karnataka",
+      city: personalDetails.city || "",
+      locality: personalDetails.locality || "",
+      preferred_working_areas:
+        personalDetails.preferred_working_areas || "",
+      introduction: professionalDetails.introduction || "",
+      consent: true,
+    };
+
+    try {
+      const response = await fetch(
+        `${API_BASE}/api/workers/register`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          typeof data.detail === "string"
+            ? data.detail
+            : "Registration failed. Please check your details."
+        );
+      }
+
+      if (!data.kaam_id) {
+        throw new Error("The server did not return a KAAM ID.");
+      }
+
+      setKaamId(data.kaam_id);
+      setCompleted(true);
+    } catch (error) {
+      console.error("KAAM registration error:", error);
+      setSubmitError(
+        error.message || "Unable to connect to the KAAM server."
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   const goBack = () => {
@@ -137,49 +194,52 @@ export default function RegistrationPage() {
           </div>
 
           <h1 className="text-2xl font-bold text-gray-900">
-            Registration Submitted!
+            Registration Successful!
           </h1>
 
           <p className="mt-2 text-sm text-gray-600">
-            Your registration details have been submitted in this prototype.
+            Your professional profile has been saved successfully in KAAM.
           </p>
 
           <div className="mt-6 rounded-xl border border-[#54245E]/20 bg-[#54245E]/5 p-5">
-            <p className="text-sm text-gray-600">Your Demo KAAM ID</p>
+            <p className="text-sm text-gray-600">
+              Your KAAM ID
+            </p>
+
             <p className="mt-2 break-all text-2xl font-bold tracking-wide text-[#54245E]">
               {kaamId}
             </p>
+
             <p className="mt-2 text-xs text-gray-500">
-              This is a temporary prototype ID, not a permanently registered
-              KAAM ID.
+              Keep this ID safe. It represents your professional identity on KAAM.
             </p>
           </div>
 
           <div className="mt-5 rounded-xl bg-gray-50 p-4 text-left">
-            <Detail
-              label="Name"
-              value={personalDetails.full_name}
-            />
+            <Detail label="Name" value={personalDetails.full_name} />
             <Detail
               label="Profession"
               value={professionalDetails.profession}
             />
             <Detail label="Mobile" value={mobile} />
+            <Detail label="City" value={personalDetails.city} />
             <Detail label="Language" value={selectedLanguageName} />
+            <Detail label="Mobile Verified" value="Yes" />
+            <Detail label="Identity Status" value="Not verified" />
           </div>
 
           <p className="mt-5 text-xs leading-relaxed text-gray-500">
-            This prototype currently does not save your registration to the
-            backend. Permanent KAAM ID generation will happen after the backend
-            successfully creates your worker profile.
+            Your mobile number has been verified using the demo OTP.
+            Identity verification is a separate process and has not yet
+            been completed.
           </p>
 
           <button
             type="button"
-            onClick={() => navigate("/worker/dashboard")}
+            onClick={() => navigate("/worker")}
             className="mt-6 w-full rounded-lg bg-[#54245E] px-5 py-3 font-medium text-white hover:bg-[#401847]"
           >
-            Go to Your Profile
+            Back to Worker Home
           </button>
         </div>
       </div>
@@ -202,6 +262,7 @@ export default function RegistrationPage() {
           <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">
             Worker Registration
           </h1>
+
           <p className="mt-2 text-sm text-gray-600">
             Create your professional identity with KAAM.
           </p>
@@ -213,6 +274,7 @@ export default function RegistrationPage() {
             <span className="text-sm font-medium text-gray-700">
               Step {step} of {steps.length}
             </span>
+
             <span className="text-sm text-gray-500">
               {Math.round((step / steps.length) * 100)}%
             </span>
@@ -221,7 +283,9 @@ export default function RegistrationPage() {
           <div className="h-2 overflow-hidden rounded-full bg-gray-100">
             <div
               className="h-full rounded-full bg-[#54245E] transition-all"
-              style={{ width: `${(step / steps.length) * 100}%` }}
+              style={{
+                width: `${(step / steps.length) * 100}%`,
+              }}
             />
           </div>
 
@@ -246,10 +310,12 @@ export default function RegistrationPage() {
             <div>
               <div className="mb-5 flex items-center gap-3">
                 <Languages className="text-[#54245E]" size={24} />
+
                 <div>
                   <h2 className="text-lg font-semibold text-gray-900">
                     Choose Your Language
                   </h2>
+
                   <p className="text-sm text-gray-500">
                     Select the language you are comfortable speaking.
                   </p>
@@ -271,6 +337,7 @@ export default function RegistrationPage() {
                     <p className="font-semibold text-gray-900">
                       {language.nativeName}
                     </p>
+
                     <p className="mt-1 text-sm text-gray-500">
                       {language.name}
                     </p>
@@ -280,8 +347,8 @@ export default function RegistrationPage() {
 
               <p className="mt-4 text-xs leading-relaxed text-gray-500">
                 Your selection will be used for voice recognition. The current
-                prototype does not automatically translate all screen text or
-                provide spoken responses.
+                prototype does not automatically translate all screen text
+                or provide spoken responses.
               </p>
 
               <button
@@ -329,10 +396,12 @@ export default function RegistrationPage() {
             <div>
               <div className="mb-5 flex items-center gap-3">
                 <ShieldCheck className="text-[#54245E]" size={24} />
+
                 <div>
                   <h2 className="text-lg font-semibold text-gray-900">
                     Accuracy Declaration
                   </h2>
+
                   <p className="text-sm text-gray-500">
                     Confirm that the information you provided is accurate.
                   </p>
@@ -375,10 +444,12 @@ export default function RegistrationPage() {
             <div>
               <div className="mb-5 flex items-center gap-3">
                 <FileText className="text-[#54245E]" size={24} />
+
                 <div>
                   <h2 className="text-lg font-semibold text-gray-900">
                     Review Your Details
                   </h2>
+
                   <p className="text-sm text-gray-500">
                     Check your information before submitting.
                   </p>
@@ -392,21 +463,36 @@ export default function RegistrationPage() {
                 </Section>
 
                 <Section title="Language Preference" icon={Languages}>
-                  <Detail label="Selected Language" value={selectedLanguageName} />
-                  <Detail label="Recognition Language" value={selectedLanguage} />
+                  <Detail
+                    label="Selected Language"
+                    value={selectedLanguageName}
+                  />
+                  <Detail
+                    label="Recognition Language"
+                    value={selectedLanguage}
+                  />
                 </Section>
 
                 <Section title="Personal Details" icon={UserRound}>
-                  <Detail label="Full Name" value={personalDetails.full_name} />
+                  <Detail
+                    label="Full Name"
+                    value={personalDetails.full_name}
+                  />
                   <Detail label="City" value={personalDetails.city} />
-                  <Detail label="Locality" value={personalDetails.locality} />
+                  <Detail
+                    label="Locality"
+                    value={personalDetails.locality}
+                  />
                   <Detail
                     label="Consent Given"
                     value={personalDetails.consent_given}
                   />
                 </Section>
 
-                <Section title="Professional Details" icon={BriefcaseBusiness}>
+                <Section
+                  title="Professional Details"
+                  icon={BriefcaseBusiness}
+                >
                   <Detail
                     label="Profession"
                     value={professionalDetails.profession}
@@ -438,14 +524,18 @@ export default function RegistrationPage() {
                     label="Verification Status"
                     value={verificationDetails.document_status}
                   />
+
                   <p className="pt-2 text-xs text-gray-500">
-                    Aadhaar verification is coming later. Do not enter or upload
-                    Aadhaar numbers, OTPs or biometric information.
+                    Aadhaar verification is coming later. Do not enter or
+                    upload Aadhaar numbers, OTPs or biometric information.
                   </p>
                 </Section>
 
                 <Section title="Accuracy Declaration" icon={CheckCircle2}>
-                  <Detail label="Declaration Accepted" value={accuracyConsent} />
+                  <Detail
+                    label="Declaration Accepted"
+                    value={accuracyConsent}
+                  />
                   <Detail
                     label="Declaration Time"
                     value={
@@ -457,17 +547,23 @@ export default function RegistrationPage() {
                 </Section>
               </div>
 
+              {submitError && (
+                <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                  {submitError}
+                </p>
+              )}
+
               <button
                 type="button"
-                disabled={!accuracyConsent}
+                disabled={!accuracyConsent || saving}
                 onClick={handleSubmit}
                 className="mt-6 w-full rounded-lg bg-[#54245E] px-5 py-3 font-semibold text-white hover:bg-[#401847] disabled:cursor-not-allowed disabled:opacity-40"
               >
-                Submit Registration
+                {saving ? "Saving Your Profile..." : "Submit Registration"}
               </button>
 
               <p className="mt-3 text-center text-xs text-gray-500">
-                Review your information carefully before submitting.
+                Your KAAM ID will be generated after your profile is saved.
               </p>
             </div>
           )}
@@ -477,7 +573,7 @@ export default function RegistrationPage() {
       <FloatingVoiceButton
         language={selectedLanguage}
         onTranscript={(text, metadata) => {
-          console.log( text, metadata);
+          console.log(text, metadata);
         }}
       />
     </div>
