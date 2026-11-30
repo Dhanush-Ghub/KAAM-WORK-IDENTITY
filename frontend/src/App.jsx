@@ -1,4 +1,4 @@
-
+import RegistrationPage from "./pages/registration/RegistrationPage";
 import { Routes, Route, useNavigate } from "react-router-dom";
 import {
   HardHat,
@@ -224,12 +224,7 @@ function App() {
 
       <Route
         path="/worker/register"
-        element={
-          <DestinationPage
-            title="New Worker Registration"
-            description="Your registration will begin with mobile number entry and OTP verification."
-          />
-        }
+        element={<RegistrationPage />}
       />
 
       <Route
