@@ -7,7 +7,6 @@ import {
   Mic,
   PlusCircle,
   History,
-  AudioLines,
   LogOut,
   ChevronRight,
   CalendarDays,
@@ -31,6 +30,7 @@ const worker = {
   profession: "Electrician",
   identityStatus: "Pending",
   profileCompletion: 80,
+  customerRating: 4.5,
 };
 
 const emptyJob = {
@@ -422,80 +422,134 @@ function Dashboard({ jobs, onNavigate }) {
 
   return (
     <div className="space-y-7">
-      <section>
-        <p className="text-sm text-gray-500">
-          Your professional journey continues here.
-        </p>
-        <h1 className="mt-1 text-2xl font-bold text-gray-900 sm:text-3xl">
-          Welcome back, {worker.name.split(" ")[0]}!
-        </h1>
-        <p className="mt-2 text-sm text-gray-500">
-          Manage your work and professional credibility.
-        </p>
-      </section>
 
-      <section className="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
+      {/* Combined Profile and Credibility Section */}
+      <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+
+        {/* Worker Profile */}
+        <div className="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6">
+          <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">
+            Welcome back, {worker.name}!
+          </h1>
+          
+
+          <p className="mt-2 text-sm text-gray-500">
+            Manage your work and professional credibility.
+          </p>
+
+          <div className="mt-6">
             <p className="font-bold text-gray-900">{worker.name}</p>
+            <span className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1 text-sm font-semibold text-amber-700">
+            <span>★</span>
+              {worker.customerRating !== null
+                ? `${worker.customerRating}/5`
+                : "Not rated yet"}
+            </span>
             <p className="mt-1 text-sm text-gray-500">
               {worker.profession} · {worker.kaamId}
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="mt-4 flex flex-wrap gap-2">
             <span className="rounded-full bg-green-50 px-3 py-1.5 text-xs font-medium text-green-700">
               Mobile Verified
             </span>
+
             <span className="rounded-full bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-700">
               Identity {worker.identityStatus}
             </span>
           </div>
-        </div>
 
-        <div className="mt-5 border-t border-gray-100 pt-5">
-          <div className="flex justify-between text-sm">
-            <span className="font-medium text-gray-700">
-              Profile completion
-            </span>
-            <span className="font-semibold text-[#54245E]">
-              {worker.profileCompletion}%
-            </span>
-          </div>
-
-          <div className="mt-3 h-2 overflow-hidden rounded-full bg-gray-100">
-            <div
-              className="h-full rounded-full bg-[#54245E]"
-              style={{ width: `${worker.profileCompletion}%` }}
-            />
-          </div>
-        </div>
-      </section>
-
-      <section>
-        <button
-          onClick={() => onNavigate("assistant")}
-          className="w-full rounded-2xl bg-[#54245E] p-6 text-left text-white shadow-md transition hover:bg-[#401847] sm:p-8"
-        >
-          <div className="flex flex-col items-center gap-5 sm:flex-row sm:justify-between">
-            <div className="flex items-center gap-4">
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-white/15">
-                <Mic size={32} />
-              </div>
-              <div>
-                <p className="text-xl font-bold sm:text-2xl">
-                  Talk to KAAM
-                </p>
-                <p className="mt-2 text-sm leading-6 text-purple-100">
-                  Manage your profile and work history using your voice.
-                </p>
-              </div>
+          <div className="mt-6 border-t border-gray-100 pt-5">
+            <div className="flex justify-between text-sm">
+              <span className="font-medium text-gray-700">
+                Profile completion
+              </span>
+              <span className="font-semibold text-[#54245E]">
+                {worker.profileCompletion}%
+              </span>
             </div>
 
-            <div className="flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-semibold text-[#54245E]">
-              <AudioLines size={20} />
-              Start Talking
-              <ChevronRight size={18} />
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-gray-100">
+              <div
+                className="h-full rounded-full bg-[#54245E]"
+                style={{ width: `${worker.profileCompletion}%` }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Credibility Donut Chart */}
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-gray-200 bg-white p-5 sm:p-6">
+          <h2 className="text-lg font-bold text-gray-900">
+            My Credibility
+          </h2>
+
+          <p className="mt-1 text-sm text-gray-500 text-center">
+            Your evidence-based credibility overview
+          </p>
+
+          <div className="relative mt-5 flex h-40 w-40 items-center justify-center">
+            <svg
+              viewBox="0 0 120 120"
+              className="h-full w-full -rotate-90"
+            >
+              <circle
+                cx="60"
+                cy="60"
+                r="48"
+                fill="none"
+                stroke="#E9E5EC"
+                strokeWidth="16"
+              />
+            </svg>
+
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className="text-3xl font-bold text-gray-400">
+                N/A
+              </span>
+              <span className="text-xs text-gray-500">
+                Not available
+              </span>
+            </div>
+          </div>
+
+          <p className="mt-3 text-center text-sm font-semibold text-amber-700">
+            Insufficient verified work history
+          </p>
+
+          <p className="mt-2 max-w-xs text-center text-xs leading-5 text-gray-500">
+            Your credibility score will appear once sufficient customer-
+            verified work history is available.
+          </p>
+
+          <button
+            onClick={() => onNavigate("credibility")}
+            className="mt-4 text-sm font-semibold text-[#54245E] hover:underline"
+          >
+            View Details
+          </button>
+        </div>
+
+      </section>
+
+      {/* Talk to KAAM */}
+      <section>
+        <button
+          className="w-full rounded-2xl bg-[#54245E] p-6 text-left text-white shadow-md transition hover:bg-[#401847] sm:p-8"
+        >
+          <div className="flex items-center gap-4">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-white/15">
+              <Mic size={32} />
+            </div>
+
+            <div>
+              <p className="text-xl font-bold sm:text-2xl">
+                Talk to KAAM
+              </p>
+              <p className="mt-2 text-sm leading-6 text-purple-100">
+                Manage your profile and work history using your voice.
+              </p>
             </div>
           </div>
 
@@ -517,6 +571,7 @@ function Dashboard({ jobs, onNavigate }) {
         </button>
       </section>
 
+      {/* Manage Your KAAM Identity */}
       <section>
         <div className="mb-4">
           <h2 className="text-lg font-bold text-gray-900">
@@ -551,6 +606,7 @@ function Dashboard({ jobs, onNavigate }) {
         </div>
       </section>
 
+      {/* Recent Work */}
       <section className="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3">
           <div>
@@ -695,6 +751,7 @@ function WorkHistory({ jobs, onNavigate }) {
               ? "Add your first completed job to build your work history."
               : "Try selecting another verification status."}
           </p>
+
           {jobs.length === 0 && (
             <button
               onClick={() => onNavigate("add-job")}
@@ -819,38 +876,130 @@ export default function WorkerPage() {
               <WorkHistory jobs={jobs} onNavigate={go} />
             )}
 
-            {active === "credibility" && (
-              <section className="rounded-2xl border border-gray-200 bg-white p-6">
-                <button
-                  onClick={() => go("dashboard")}
-                  className="mb-6 flex items-center gap-2 text-sm font-medium text-[#54245E]"
-                >
-                  <ArrowLeft size={18} />
-                  Back to Dashboard
-                </button>
+            
+        {active === "credibility" && (
+  <section className="space-y-6">
 
-                <h1 className="text-2xl font-bold text-gray-900">
-                  My Credibility
-                </h1>
+    <button
+      onClick={() => go("dashboard")}
+      className="flex items-center gap-2 text-sm font-medium text-[#54245E] hover:underline"
+    >
+      <ArrowLeft size={18} />
+      Back to Dashboard
+    </button>
 
-                <p className="mt-3 text-sm leading-6 text-gray-500">
-                  Your credibility score will be calculated using verified
-                  work history, customer confirmations, payment agreement,
-                  unique customers and authenticity checks.
-                </p>
+    <div>
+      <h1 className="text-2xl font-bold text-gray-900">
+        My Credibility
+      </h1>
+      <p className="mt-2 text-sm text-gray-500">
+        Understand how your professional credibility is evaluated.
+      </p>
+    </div>
 
-                <div className="mt-6 rounded-xl bg-purple-50 p-5">
-                  <p className="font-semibold text-[#54245E]">
-                    Insufficient verified work history
-                  </p>
-                  <p className="mt-2 text-sm text-gray-600">
-                    A credibility score will be displayed when sufficient
-                    verified information is available. Unverified jobs
-                    will not be treated as customer-confirmed work.
-                  </p>
-                </div>
-              </section>
-            )}
+    {/* Credibility status */}
+    <div className="rounded-2xl border border-purple-100 bg-purple-50 p-5">
+      <div className="flex items-center gap-3">
+        <ShieldCheck className="text-[#54245E]" size={26} />
+        <h2 className="font-bold text-[#54245E]">
+          Insufficient verified work history
+        </h2>
+      </div>
+
+      <p className="mt-3 text-sm leading-6 text-gray-600">
+        Your credibility score will be displayed when sufficient
+        verified information is available. Unverified jobs will
+        not be treated as customer-confirmed work.
+      </p>
+    </div>
+
+    {/* Credibility breakdown */}
+    <div className="rounded-2xl border border-gray-200 bg-white p-5 sm:p-7">
+
+      <div className="mb-6">
+        <h2 className="text-lg font-bold text-gray-900">
+          Credibility Score Breakdown
+        </h2>
+
+        <p className="mt-1 text-sm text-gray-500">
+          Maximum contribution of each criterion to your
+          overall credibility score.
+        </p>
+      </div>
+
+      {[
+        {
+          title: "Customer-confirmed completed jobs",
+          points: 35,
+          description: "Jobs independently confirmed by customers."
+        },
+        {
+          title: "Worker/customer payment agreement",
+          points: 25,
+          description: "Consistency between agreed and reported payments."
+        },
+        {
+          title: "Unique verified customers",
+          points: 15,
+          description: "Work verified by different genuine customers."
+        },
+        {
+          title: "Authenticity and duplicate-prevention checks",
+          points: 15,
+          description: "Checks to identify duplicate or suspicious submissions."
+        },
+        {
+          title: "Customer work-quality ratings",
+          points: 10,
+          description: "Feedback and ratings provided by customers."
+        }
+      ].map((item) => (
+        <div key={item.title} className="mb-7 last:mb-0">
+
+          <div className="mb-2 flex items-start justify-between gap-3">
+
+            <div className="min-w-0">
+              <h3 className="text-sm font-semibold text-gray-800">
+                {item.title}
+              </h3>
+
+              <p className="mt-1 text-xs leading-5 text-gray-500">
+                {item.description}
+              </p>
+            </div>
+
+            <span className="shrink-0 text-sm font-bold text-[#54245E]">
+              {item.points}%
+            </span>
+
+          </div>
+
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-gray-100">
+            <div
+              className="h-full rounded-full bg-[#54245E]"
+              style={{ width: `${item.points}%` }}
+            />
+          </div>
+
+        </div>
+      ))}
+
+      {/* Total */}
+      <div className="mt-8 flex items-center justify-between border-t border-gray-200 pt-5">
+        <span className="font-bold text-gray-900">
+          Total Credibility Weight
+        </span>
+
+        <span className="text-lg font-bold text-[#54245E]">
+          100%
+        </span>
+      </div>
+
+    </div>
+
+  </section>
+        )}
+
 
             {active === "assistant" && (
               <section className="rounded-2xl border border-gray-200 bg-white p-6">

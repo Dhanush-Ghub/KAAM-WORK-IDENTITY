@@ -176,10 +176,10 @@ export default function RegistrationPage() {
 
           <button
             type="button"
-            onClick={() => navigate("/worker")}
+            onClick={() => navigate("/worker/dashboard")}
             className="mt-6 w-full rounded-lg bg-[#54245E] px-5 py-3 font-medium text-white hover:bg-[#401847]"
           >
-            Back to Worker Home
+            Go to Your Profile
           </button>
         </div>
       </div>
