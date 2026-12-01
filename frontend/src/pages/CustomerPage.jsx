@@ -342,6 +342,8 @@ export default function CustomerPage() {
   const [profileLoading, setProfileLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [voiceLanguage, setVoiceLanguage] = useState("en-IN");
+  const [voiceProcessing, setVoiceProcessing] = useState(false);
 
   async function loadWorkers() {
     setLoading(true);
@@ -489,7 +491,7 @@ export default function CustomerPage() {
     });
   }
 
-  function handleVoiceTranscript(transcript) {
+  function fallbackVoiceSearch(transcript) {
     const spoken = String(transcript || "").trim();
 
     if (!spoken) return;
@@ -559,6 +561,49 @@ export default function CustomerPage() {
     }
   }
 
+  async function handleVoiceTranscript(transcript, metadata = {}) {
+    const spoken = String(transcript || "").trim();
+    if (!spoken || voiceProcessing) return;
+    if (/^(go back|back to search|clear search|clear filters)[.!]?$/i.test(spoken)) {
+      fallbackVoiceSearch(spoken);
+      return;
+    }
+    setVoiceProcessing(true);
+    setNotice("Understanding your voice search...");
+    try {
+      const response = await fetch(`${API_BASE}/api/voice/extract`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ transcript: spoken, flow: "customer", language: metadata.language || voiceLanguage }),
+      });
+      if (!response.ok) throw new Error("Voice request failed");
+      const result = await response.json();
+      if (result.intent === "clear_search") {
+        clearFilters();
+        backToSearch();
+        return;
+      }
+      if (!result.ai_used) throw new Error("AI unavailable");
+      if (result.intent !== "search_workers") {
+        setNotice("Try asking for a profession and location.");
+        return;
+      }
+      const data = result.extracted || {};
+      const terms = [data.profession, data.city, data.locality].filter(Boolean);
+      const query = terms.join(" ") || data.search_query || spoken;
+      backToSearch();
+      setProfession("All Professions");
+      setLocation("All Locations");
+      setSearch(query);
+      setNotice(`AI search: ${query}. Results match profession and location; experience requirements are not separately filtered.`);
+    } catch {
+      fallbackVoiceSearch(spoken);
+      setNotice("AI unavailable. Basic search applied; you can edit the search manually.");
+    } finally {
+      setVoiceProcessing(false);
+    }
+  }
+
   return (
     <div className="min-h-screen bg-[#f8f6fa]">
       <header className="sticky top-0 z-30 border-b border-gray-200 bg-white">
@@ -587,6 +632,22 @@ export default function CustomerPage() {
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-7 sm:px-7 sm:py-10">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4">
+          <div className="flex items-center gap-3">
+            <Mic size={22} className="text-[#54245E]" />
+            <div>
+              <p className="text-sm font-semibold">KAAM Voice Search</p>
+              <p className="text-xs text-gray-500">{voiceProcessing ? "Understanding your voice..." : "Choose your speaking language"}</p>
+            </div>
+          </div>
+          <select aria-label="Voice language" value={voiceLanguage} disabled={voiceProcessing} onChange={(e) => setVoiceLanguage(e.target.value)} className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm">
+            <option value="en-IN">English</option>
+            <option value="hi-IN">हिन्दी (Hindi)</option>
+            <option value="kn-IN">ಕನ್ನಡ (Kannada)</option>
+            <option value="te-IN">తెలుగు (Telugu)</option>
+          </select>
+        </div>
+
         {error && (
           <div className="mb-5 flex items-center justify-between gap-3 rounded-xl bg-red-50 p-4 text-sm text-red-700">
             <span>{error}</span>
@@ -892,7 +953,7 @@ export default function CustomerPage() {
 
       <FloatingVoiceButton
         onTranscript={handleVoiceTranscript}
-        language="en-IN"
+        language={voiceLanguage}
       />
     </div>
   );

@@ -535,7 +535,12 @@ def get_credibility(
 
     reviews = db.query(Review).join(
         Job, Review.job_id == Job.id
-    ).filter(Job.worker_id == worker.id).all()
+    ).filter(
+        Job.worker_id == worker.id,
+        Job.status == "customer_confirmed",
+        Review.rating >= 1,
+        Review.rating <= 5
+    ).all()
 
     if not confirmed:
         return {
@@ -544,7 +549,9 @@ def get_credibility(
             "message": "Not enough verified work history yet",
             "confirmed_jobs": 0,
             "total_reported_jobs": len(jobs),
-            "average_rating": None
+            "average_rating": None,
+            "review_count": 0,
+            "unique_customers": 0
         }
 
     unique_customers = len({
@@ -560,10 +567,11 @@ def get_credibility(
     job_points = min(len(confirmed) / 10, 1) * 50
     customer_points = min(unique_customers / 5, 1) * 20
     rating_points = (
-        (average_rating / 5) * 30 if average_rating else 0
+        (average_rating / 5) * 30 * len(reviews) / (len(reviews) + 5)
+        if average_rating is not None else 0
     )
 
-    score = round(job_points + customer_points + rating_points)
+    score = min(100, round(job_points + customer_points + rating_points))
 
     return {
         "kaam_id": kaam_id,
@@ -573,33 +581,59 @@ def get_credibility(
         "unique_customers": unique_customers,
         "average_rating": round(average_rating, 1)
         if average_rating else None,
+        "review_count": len(reviews),
+        "score_breakdown": {
+            "job_points": round(job_points, 2),
+            "customer_points": round(customer_points, 2),
+            "rating_points": round(rating_points, 2)
+        },
         "message": "Provisional demo credibility score"
     }
 
 
 # --------------------------------------------------
-# VOICE TRANSCRIPT ENDPOINT
+# AI VOICE TRANSCRIPT ENDPOINT
 # --------------------------------------------------
+
+from app.ai.voice import extract_voice_data
+
 
 @app.post("/api/voice/extract")
 def extract_voice_information(
     payload: dict = Body(...)
 ):
-    transcript = str(payload.get("transcript") or "").strip()
+    transcript = str(
+        payload.get("transcript") or ""
+    ).strip()
+
     flow = payload.get("flow", "registration")
+    language = payload.get("language", "en-IN")
 
     if not transcript:
-        raise HTTPException(400, "Transcript is required")
-
-    # Deterministic fallback: no external AI key required.
-    # AI extraction can be connected here later.
-    return {
-        "transcript": transcript,
-        "flow": flow,
-        "extracted": {},
-        "needs_confirmation": True,
-        "message": (
-            "Transcript received. Please review and confirm "
-            "the details before saving."
+        raise HTTPException(
+            status_code=400,
+            detail="Transcript is required"
         )
-    }
+
+    if len(transcript) > 4000:
+        raise HTTPException(
+            status_code=400,
+            detail="Transcript is too long"
+        )
+
+    if flow not in (
+        "registration",
+        "job",
+        "customer",
+        "navigation"
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid voice workflow"
+        )
+
+    return extract_voice_data(
+        transcript=transcript,
+        flow=flow,
+        language=language
+    )

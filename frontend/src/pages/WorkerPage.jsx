@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   BriefcaseBusiness,
@@ -561,7 +561,7 @@ function Dashboard({ worker, jobs, credibility, onNavigate }) {
   );
 }
 
-function AddJobForm({ worker, onSaved, onCancel }) {
+function AddJobForm({ worker, onSaved, onCancel, voiceData }) {
   const [form, setForm] = useState({
     job_type: "",
     description: "",
@@ -574,6 +574,36 @@ function AddJobForm({ worker, onSaved, onCancel }) {
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+  if (!voiceData) return;
+
+  const allowedFields = [
+    "job_type",
+    "description",
+    "customer_phone",
+    "location",
+    "completed_on",
+    "payment_agreed",
+    "payment_received",
+  ];
+
+  setForm((previous) => {
+    const updated = { ...previous };
+
+    for (const field of allowedFields) {
+      const value = voiceData[field];
+
+      if (value !== undefined && value !== null && value !== "") {
+        updated[field] = String(value);
+      }
+    }
+
+    return updated;
+  });
+
+  setError("");
+}, [voiceData]);
 
   function update(field, value) {
     setForm((previous) => ({
@@ -677,6 +707,12 @@ function AddJobForm({ worker, onSaved, onCancel }) {
             className={inputClass}
           >
             <option value="">Select job type</option>
+            {form.job_type && ![
+              "Electrical work", "Plumbing", "Carpentry", "Painting",
+              "Mechanic work", "AC servicing", "Masonry", "Interior design", "Other"
+            ].includes(form.job_type) && (
+              <option value={form.job_type}>{form.job_type}</option>
+            )}
 
             {[
               "Electrical work",
@@ -1223,6 +1259,10 @@ export default function WorkerPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [verificationJob, setVerificationJob] = useState(null);
+  const [voiceJobData, setVoiceJobData] = useState(null);
+const [voiceLanguage, setVoiceLanguage] = useState("en-IN");
+const [voiceProcessing, setVoiceProcessing] = useState(false);
+  const voiceRequest = useRef(null);
 
   async function refreshData(kaamId) {
     const id = encodeURIComponent(kaamId);
@@ -1278,6 +1318,10 @@ export default function WorkerPage() {
   }, []);
 
   function go(page) {
+    voiceRequest.current?.abort();
+    voiceRequest.current = null;
+    setVoiceProcessing(false);
+    if (page !== "add-job") setVoiceJobData(null);
     if (page === "logout") {
       localStorage.removeItem(SESSION_KEY);
       navigate("/", { replace: true });
@@ -1316,50 +1360,75 @@ export default function WorkerPage() {
     await refresh();
   }
 
-  function handleVoiceTranscript(transcript) {
-    const text = String(transcript || "").toLowerCase();
-
-    if (
-      text.includes("add") &&
-      (text.includes("job") || text.includes("work"))
-    ) {
-      go("add-job");
-      setNotice("Opening the completed job form.");
-    } else if (
-      text.includes("history") ||
-      text.includes("my jobs")
-    ) {
-      go("history");
-      setNotice("Opening your work history.");
-    } else if (
-      text.includes("credibility") ||
-      text.includes("score")
-    ) {
-      go("credibility");
-
-      const message =
-        credibility?.score != null
-          ? `Your credibility score is ${credibility.score} out of 100.`
-          : "Your credibility score is not available yet.";
-
-      setNotice(message);
-
-      if ("speechSynthesis" in window) {
-        const speech = new SpeechSynthesisUtterance(message);
-        speech.lang = "en-IN";
-        window.speechSynthesis.cancel();
-        window.speechSynthesis.speak(speech);
+  async function handleVoiceTranscript(transcript, metadata = {}) {
+    const text = String(transcript || "").trim();
+    if (!text || voiceRequest.current) return;
+    const controller = new AbortController();
+    voiceRequest.current = controller;
+    setVoiceProcessing(true);
+    setNotice("Processing your voice input...");
+    const flow = active === "add-job" ? "job" : "navigation";
+    try {
+      const result = await api("/api/voice/extract", {
+        method: "POST",
+        signal: controller.signal,
+        body: JSON.stringify({ transcript: text, flow,
+          language: metadata.language || voiceLanguage }),
+      });
+      if (controller.signal.aborted) return;
+      if (flow === "job") {
+        setVoiceJobData({ ...result.extracted });
+        setNotice(result.ai_used
+          ? "Review the AI-filled details and complete missing fields before saving."
+          : result.message);
+        return;
       }
-    } else if (
-      text.includes("dashboard") ||
-      text.includes("home")
-    ) {
-      go("dashboard");
-      setNotice("Opening your dashboard.");
-    } else {
-      setNotice(
-        "Try saying: Add a job, Show my work history, or Tell my credibility score."
-      );
+      let intent = result.intent;
+      if (intent === "unknown") {
+        const lower = text.toLowerCase();
+        if (lower.includes("add") && (lower.includes("job") || lower.includes("work"))) intent = "add_job";
+        else if (lower.includes("history") || lower.includes("my jobs")) intent = "work_history";
+        else if (lower.includes("credibility") || lower.includes("score")) intent = "credibility";
+        else if (lower.includes("dashboard") || lower.includes("home")) intent = "dashboard";
+      }
+      switch (intent) {
+        case "add_job":
+          setVoiceJobData(null);
+          go("add-job");
+          setNotice("Describe your completed work using the microphone.");
+          break;
+        case "work_history":
+          go("history");
+          setNotice("Opening your work history.");
+          break;
+        case "credibility": {
+          go("credibility");
+          const message = credibility?.score != null
+            ? `Your credibility score is ${credibility.score} out of 100.`
+            : "Your credibility score is not available yet.";
+          setNotice(message);
+          if ("speechSynthesis" in window) {
+            const speech = new SpeechSynthesisUtterance(message);
+            speech.lang = "en-IN";
+            window.speechSynthesis.cancel();
+            window.speechSynthesis.speak(speech);
+          }
+          break;
+        }
+        case "dashboard":
+          go("dashboard");
+          setNotice("Opening your dashboard.");
+          break;
+        default:
+          setNotice("Try saying: Add a job, Show my work history, or Tell my credibility score.");
+      }
+    } catch {
+      if (!controller.signal.aborted) setNotice("Voice processing failed. Please try again or use manual input.");
+    } finally {
+      if (voiceRequest.current === controller) {
+        voiceRequest.current = null;
+        setVoiceProcessing(false);
+      }
     }
   }
 
@@ -1448,6 +1517,24 @@ export default function WorkerPage() {
           </header>
 
           <div className="mx-auto max-w-7xl space-y-7 px-4 py-6 sm:px-7 sm:py-8 lg:px-10">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4">
+              <div className="flex items-center gap-3">
+                <Mic size={22} className="text-[#54245E]" />
+                <div>
+                  <p className="text-sm font-semibold">KAAM Voice Assistant</p>
+                  <p className="text-xs text-gray-500">{voiceProcessing ? "Understanding your voice..." : "Speak in your preferred language"}</p>
+                </div>
+              </div>
+              <select aria-label="Voice language" value={voiceLanguage}
+                disabled={voiceProcessing} onChange={(e) => setVoiceLanguage(e.target.value)}
+                className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm">
+                <option value="en-IN">English</option>
+                <option value="hi-IN">हिन्दी</option>
+                <option value="kn-IN">ಕನ್ನಡ</option>
+                <option value="te-IN">తెలుగు</option>
+              </select>
+              <p className="w-full text-xs text-gray-500">Voice transcripts may be sent to Gemini for processing. Avoid sharing sensitive information; enter customer phone numbers manually.</p>
+            </div>
             {error && (
               <div className="flex items-center justify-between gap-3 rounded-xl bg-red-50 p-4 text-sm text-red-700">
                 {error}
@@ -1485,10 +1572,17 @@ export default function WorkerPage() {
 
             {active === "add-job" && (
               <AddJobForm
-                worker={worker}
-                onSaved={handleJobSaved}
-                onCancel={() => go("dashboard")}
-              />
+  worker={worker}
+  voiceData={voiceJobData}
+  onSaved={() => {
+    setVoiceJobData(null);
+    return handleJobSaved();
+  }}
+  onCancel={() => {
+    setVoiceJobData(null);
+    go("dashboard");
+  }}
+/>
             )}
 
             {active === "history" && (
@@ -1524,7 +1618,7 @@ export default function WorkerPage() {
 
       <FloatingVoiceButton
         onTranscript={handleVoiceTranscript}
-        language="en-IN"
+        language={voiceLanguage}
       />
     </div>
   );
