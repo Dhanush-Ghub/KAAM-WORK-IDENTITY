@@ -1,5 +1,5 @@
-
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import FloatingVoiceButton from "../components/voice/FloatingVoiceButton";
 
 import {
@@ -7,182 +7,45 @@ import {
   MapPin,
   BriefcaseBusiness,
   ShieldCheck,
-  Star,
   ArrowLeft,
   ChevronRight,
   UserRound,
-  Clock,
-  CheckCircle2,
   Award,
   X,
+  RefreshCw,
+  Mic,
 } from "lucide-react";
 
-// Illustrative worker data.
-// Replace with backend API data during integration.
+const API_BASE = import.meta.env.DEV
+  ? "http://localhost:8000"
+  : "";
 
-const workers = [
-  {
-    id: "KAAM-2026-00125",
-    name: "Ramesh Kumar",
-    profession: "Electrician",
-    location: "Hyderabad",
-    area: "Miyapur",
-    experience: 5,
-    verification: "Verified",
-    skills: [
-      "House Wiring",
-      "Electrical Repairs",
-      "Fan Installation",
-      "Lighting Installation",
-      "Switchboard Repair",
-    ],
-    rating: null,
-    workerReportedJobs: 8,
-    customerConfirmedJobs: 5,
-    reportedHistory: [
-      {
-        title: "House Wiring",
-        description: "Residential electrical wiring work.",
-        date: "2026-10-15",
-        status: "Customer-Confirmed",
-        location: "Miyapur, Hyderabad",
-      },
-      {
-        title: "Fan Installation",
-        description: "Installation of ceiling fans.",
-        date: "2026-10-10",
-        status: "Awaiting Customer Verification",
-        location: "Kukatpally, Hyderabad",
-      },
-    ],
-    confirmedHistory: [
-      {
-        title: "House Wiring",
-        description: "Complete electrical wiring for a residential house.",
-        date: "2026-10-15",
-        location: "Miyapur, Hyderabad",
-      },
-      {
-        title: "Lighting Installation",
-        description: "Installation and testing of lighting fixtures.",
-        date: "2026-09-20",
-        location: "Kondapur, Hyderabad",
-      },
-    ],
-  },
-  {
-    id: "KAAM-2026-00126",
-    name: "Suresh Reddy",
-    profession: "Plumber",
-    location: "Hyderabad",
-    area: "Madhapur",
-    experience: 7,
-    verification: "Verified",
-    skills: [
-      "Pipe Installation",
-      "Leakage Repair",
-      "Bathroom Fittings",
-      "Water Tank Installation",
-    ],
-    rating: null,
-    workerReportedJobs: 12,
-    customerConfirmedJobs: 9,
-    reportedHistory: [
-      {
-        title: "Bathroom Plumbing",
-        description: "Bathroom fittings and pipe installation.",
-        date: "2026-10-12",
-        status: "Customer-Confirmed",
-        location: "Madhapur, Hyderabad",
-      },
-      {
-        title: "Water Leakage Repair",
-        description: "Water leakage inspection and repair.",
-        date: "2026-10-08",
-        status: "Awaiting Customer Verification",
-        location: "Gachibowli, Hyderabad",
-      },
-    ],
-    confirmedHistory: [
-      {
-        title: "Bathroom Plumbing",
-        description: "Installation of bathroom plumbing fittings.",
-        date: "2026-10-12",
-        location: "Madhapur, Hyderabad",
-      },
-    ],
-  },
-  {
-    id: "KAAM-2026-00127",
-    name: "Anil Sharma",
-    profession: "Carpenter",
-    location: "Bengaluru",
-    area: "Whitefield",
-    experience: 4,
-    verification: "Pending",
-    skills: [
-      "Furniture Repair",
-      "Door Installation",
-      "Wood Polishing",
-      "Custom Furniture",
-    ],
-    rating: null,
-    workerReportedJobs: 4,
-    customerConfirmedJobs: 2,
-    reportedHistory: [
-      {
-        title: "Furniture Repair",
-        description: "Repair of wooden furniture.",
-        date: "2026-10-05",
-        status: "Customer-Confirmed",
-        location: "Whitefield, Bengaluru",
-      },
-    ],
-    confirmedHistory: [
-      {
-        title: "Furniture Repair",
-        description: "Repair and restoration of wooden furniture.",
-        date: "2026-10-05",
-        location: "Whitefield, Bengaluru",
-      },
-    ],
-  },
-  {
-    id: "KAAM-2026-00128",
-    name: "Mahesh Kumar",
-    profession: "Painter",
-    location: "Bengaluru",
-    area: "Whitefield",
-    experience: 6,
-    verification: "Verified",
-    skills: [
-      "Interior Painting",
-      "Exterior Painting",
-      "Wall Finishing",
-      "Waterproofing",
-    ],
-    rating: null,
-    workerReportedJobs: 0,
-    customerConfirmedJobs: 0,
-    reportedHistory: [],
-    confirmedHistory: [],
-  },
-];
+const cardClass =
+  "rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6";
 
-const professions = [
-  "All Professions",
-  ...new Set(workers.map((worker) => worker.profession)),
-];
+const buttonClass =
+  "rounded-xl bg-[#54245E] px-5 py-3 text-sm font-semibold text-white hover:bg-[#401847]";
 
-const locations = [
-  "All Locations",
-  ...new Set(workers.map((worker) => worker.location)),
-];
+const inputClass =
+  "w-full rounded-xl border border-gray-300 bg-white px-4 py-3.5 text-sm outline-none focus:border-[#54245E] focus:ring-2 focus:ring-[#54245E]/10";
 
-// Verification badge
+async function api(path) {
+  const response = await fetch(`${API_BASE}${path}`);
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      typeof data.detail === "string"
+        ? data.detail
+        : "Unable to retrieve worker information."
+    );
+  }
+
+  return data;
+}
 
 function VerificationBadge({ status }) {
-  const verified = status === "Verified";
+  const verified = status === "verified";
 
   return (
     <span
@@ -192,111 +55,78 @@ function VerificationBadge({ status }) {
           : "bg-amber-50 text-amber-700"
       }`}
     >
-      <ShieldCheck size={13} />
-      Identity {status}
+      <ShieldCheck size={14} />
+      {verified ? "Identity Verified" : "Identity Not Verified"}
     </span>
   );
 }
-
-// Work evidence badge
-
-function EvidenceBadge({ status }) {
-  const confirmed = status === "Customer-Confirmed";
-
-  return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${
-        confirmed
-          ? "bg-green-50 text-green-700"
-          : "bg-amber-50 text-amber-700"
-      }`}
-    >
-      {confirmed ? (
-        <CheckCircle2 size={13} />
-      ) : (
-        <Clock size={13} />
-      )}
-      {status}
-    </span>
-  );
-}
-
-// Worker card
 
 function WorkerCard({ worker, onViewProfile }) {
   return (
     <article className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:border-[#54245E]/40 hover:shadow-md">
+      <div className="flex items-center gap-3">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#54245E]/10 text-[#54245E]">
+          <UserRound size={25} />
+        </div>
 
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#54245E]/10 text-[#54245E]">
-            <UserRound size={25} />
-          </div>
+        <div className="min-w-0">
+          <h3 className="font-bold text-gray-900">
+            {worker.full_name}
+          </h3>
 
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-bold text-gray-900">
-                {worker.name}
-              </h3>
-
-              {worker.rating !== null && (
-                <span className="flex items-center gap-1 text-sm font-semibold text-amber-600">
-                  <Star size={14} fill="currentColor" />
-                  {worker.rating}/5
-                </span>
-              )}
-            </div>
-
-            <p className="mt-1 text-sm text-gray-500">
-              {worker.profession}
-            </p>
-          </div>
+          <p className="mt-1 text-sm text-gray-500">
+            {worker.profession}
+          </p>
         </div>
       </div>
 
       <div className="mt-4 flex flex-wrap gap-3 text-xs text-gray-500">
         <span className="flex items-center gap-1">
           <MapPin size={14} />
-          {worker.area}, {worker.location}
+          {[worker.locality, worker.city]
+            .filter(Boolean)
+            .join(", ") || "Location not provided"}
         </span>
 
         <span className="flex items-center gap-1">
           <BriefcaseBusiness size={14} />
-          {worker.experience} years (Self-declared)
+          {worker.experience_years || "Not specified"} years
+          (Self-declared)
         </span>
       </div>
 
       <p className="mt-3 text-xs text-gray-400">
-        KAAM ID: {worker.id}
+        KAAM ID: {worker.kaam_id}
       </p>
 
       <div className="mt-3">
-        <VerificationBadge status={worker.verification} />
+        <VerificationBadge status={worker.identity_status} />
       </div>
 
-      <div className="mt-5 grid grid-cols-2 gap-3">
-        <div className="rounded-xl bg-gray-50 p-3">
-          <p className="text-lg font-bold text-gray-800">
-            {worker.workerReportedJobs}
-          </p>
-          <p className="mt-1 text-xs text-gray-500">
-            Worker-reported jobs
-          </p>
-        </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {(worker.skills || []).slice(0, 4).map((skill, index) => (
+          <span
+            key={index}
+            className="rounded-lg bg-purple-50 px-2.5 py-1.5 text-xs text-[#54245E]"
+          >
+            {skill}
+          </span>
+        ))}
+      </div>
 
-        <div className="rounded-xl bg-green-50 p-3">
-          <p className="text-lg font-bold text-green-700">
-            {worker.customerConfirmedJobs}
-          </p>
-          <p className="mt-1 text-xs text-green-700">
-            Customer-confirmed jobs
-          </p>
-        </div>
+      <div className="mt-5 rounded-xl bg-green-50 p-3">
+        <p className="text-xl font-bold text-green-700">
+          {worker.confirmed_jobs ?? "—"}
+        </p>
+
+        <p className="mt-1 text-xs text-green-700">
+          Customer-confirmed jobs (Demo)
+        </p>
       </div>
 
       <button
         onClick={onViewProfile}
-        className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#54245E] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#401847]"
+        className={`${buttonClass} mt-5 flex w-full items-center justify-center gap-2`}
       >
         View Full Profile
         <ChevronRight size={17} />
@@ -305,82 +135,37 @@ function WorkerCard({ worker, onViewProfile }) {
   );
 }
 
-// Work history item
-
-function WorkItem({ job, confirmed = false }) {
-  return (
-    <div className="rounded-xl border border-gray-200 p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h4 className="font-semibold text-gray-900">
-            {job.title}
-          </h4>
-
-          <p className="mt-1 text-sm leading-6 text-gray-500">
-            {job.description}
-          </p>
-        </div>
-
-        {confirmed ? (
-          <EvidenceBadge status="Customer-Confirmed" />
-        ) : (
-          <EvidenceBadge status={job.status} />
-        )}
-      </div>
-
-      <div className="mt-3 flex flex-wrap gap-4 text-xs text-gray-500">
-        <span className="flex items-center gap-1">
-          <Clock size={13} />
-          {job.date}
-        </span>
-
-        <span className="flex items-center gap-1">
-          <MapPin size={13} />
-          {job.location}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-// Worker profile
-
-function WorkerProfile({ worker, onBack }) {
-  const [historyTab, setHistoryTab] = useState("confirmed");
-
+function WorkerProfile({ worker, onBack, onRefresh }) {
   return (
     <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <button
+          onClick={onBack}
+          className="flex items-center gap-2 text-sm font-medium text-[#54245E] hover:underline"
+        >
+          <ArrowLeft size={18} />
+          Back to Search
+        </button>
 
-      <button
-        onClick={onBack}
-        className="flex items-center gap-2 text-sm font-medium text-[#54245E] hover:underline"
-      >
-        <ArrowLeft size={18} />
-        Back to Search
-      </button>
+        <button
+          onClick={onRefresh}
+          className="flex items-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm text-gray-600"
+        >
+          <RefreshCw size={15} />
+          Refresh
+        </button>
+      </div>
 
-      {/* Profile header */}
-
-      <section className="rounded-2xl border border-gray-200 bg-white p-5 sm:p-7">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-
+      <section className={cardClass}>
+        <div className="flex flex-col gap-5 sm:flex-row">
           <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-[#54245E]/10 text-[#54245E]">
             <UserRound size={42} />
           </div>
 
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl font-bold text-gray-900">
-                {worker.name}
-              </h1>
-
-              {worker.rating !== null && (
-                <span className="flex items-center gap-1 text-sm font-semibold text-amber-600">
-                  <Star size={16} fill="currentColor" />
-                  {worker.rating}/5
-                </span>
-              )}
-            </div>
+            <h1 className="text-2xl font-bold text-gray-900">
+              {worker.full_name}
+            </h1>
 
             <p className="mt-2 text-gray-600">
               {worker.profession}
@@ -389,37 +174,40 @@ function WorkerProfile({ worker, onBack }) {
             <div className="mt-3 flex flex-wrap gap-3 text-sm text-gray-500">
               <span className="flex items-center gap-1">
                 <MapPin size={15} />
-                {worker.area}, {worker.location}
+                {[worker.locality, worker.city]
+                  .filter(Boolean)
+                  .join(", ") || "Location not provided"}
               </span>
 
               <span className="flex items-center gap-1">
                 <BriefcaseBusiness size={15} />
-                {worker.experience} years experience
+                {worker.experience_years || "Not specified"} years
+                (Self-declared)
               </span>
             </div>
 
             <div className="mt-4">
-              <VerificationBadge status={worker.verification} />
+              <VerificationBadge
+                status={worker.identity_status}
+              />
             </div>
 
             <p className="mt-3 text-xs text-gray-400">
-              KAAM ID: {worker.id}
+              KAAM ID: {worker.kaam_id}
             </p>
           </div>
         </div>
       </section>
 
-      {/* Professional Experience */}
-
-      <section className="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6">
+      <section className={cardClass}>
         <h2 className="flex items-center gap-2 font-bold text-gray-900">
           <Award size={20} className="text-[#54245E]" />
           Professional Experience
         </h2>
 
         <div className="mt-4 rounded-xl bg-blue-50 p-4">
-          <p className="text-sm font-semibold text-blue-800">
-            {worker.experience} Years
+          <p className="text-xl font-bold text-blue-800">
+            {worker.experience_years || "Not specified"} Years
           </p>
 
           <p className="mt-1 text-sm text-blue-700">
@@ -433,165 +221,213 @@ function WorkerProfile({ worker, onBack }) {
         </div>
       </section>
 
-      {/* Skills */}
-
-      <section className="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6">
+      <section className={cardClass}>
         <h2 className="flex items-center gap-2 font-bold text-gray-900">
-          <BriefcaseBusiness size={20} className="text-[#54245E]" />
+          <BriefcaseBusiness
+            size={20}
+            className="text-[#54245E]"
+          />
           Skills and Specializations
         </h2>
 
         <div className="mt-4 flex flex-wrap gap-2">
-          {worker.skills.map((skill) => (
-            <span
-              key={skill}
-              className="rounded-lg bg-purple-50 px-3 py-2 text-sm font-medium text-[#54245E]"
-            >
-              {skill}
-            </span>
-          ))}
+          {(worker.skills || []).length > 0 ? (
+            worker.skills.map((skill, index) => (
+              <span
+                key={index}
+                className="rounded-lg bg-purple-50 px-3 py-2 text-sm font-medium text-[#54245E]"
+              >
+                {skill}
+              </span>
+            ))
+          ) : (
+            <p className="text-sm text-gray-500">
+              No skills listed yet.
+            </p>
+          )}
         </div>
       </section>
 
-      {/* Work statistics */}
-
-      <section className="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6">
+      <section className={cardClass}>
         <h2 className="font-bold text-gray-900">
           Work History Overview
         </h2>
 
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="rounded-xl bg-blue-50 p-4">
-            <p className="text-2xl font-bold text-blue-700">
-              {worker.experience}
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-xl bg-blue-50 p-5">
+            <p className="text-3xl font-bold text-blue-700">
+              {worker.experience_years || "—"}
             </p>
-            <p className="mt-1 text-xs text-blue-700">
-              Years (Self-declared)
+
+            <p className="mt-2 text-sm text-blue-700">
+              Years of self-declared experience
             </p>
           </div>
 
-          <div className="rounded-xl bg-amber-50 p-4">
-            <p className="text-2xl font-bold text-amber-700">
-              {worker.workerReportedJobs}
+          <div className="rounded-xl bg-green-50 p-5">
+            <p className="text-3xl font-bold text-green-700">
+              {worker.confirmed_jobs ?? "—"}
             </p>
-            <p className="mt-1 text-xs text-amber-700">
-              Worker-reported jobs
-            </p>
-          </div>
 
-          <div className="rounded-xl bg-green-50 p-4">
-            <p className="text-2xl font-bold text-green-700">
-              {worker.customerConfirmedJobs}
-            </p>
-            <p className="mt-1 text-xs text-green-700">
-              Customer-confirmed jobs
+            <p className="mt-2 text-sm text-green-700">
+              Customer-confirmed jobs (Demo)
             </p>
           </div>
         </div>
 
         <p className="mt-4 text-xs leading-5 text-gray-500">
-          Worker-reported jobs may include jobs awaiting customer
-          verification. Customer-confirmed jobs are independently
-          confirmed. These categories should not be treated as equivalent.
+          Self-declared experience and customer-confirmed
+          jobs represent different types of work evidence.
+          They should not be treated as equivalent.
         </p>
       </section>
 
-      {/* Detailed history */}
-
-      <section className="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6">
+      <section className={cardClass}>
         <h2 className="font-bold text-gray-900">
-          Work History
+          Work Evidence
         </h2>
 
-        <div className="mt-5 flex gap-2 overflow-x-auto border-b border-gray-100 pb-3">
-          <button
-            onClick={() => setHistoryTab("confirmed")}
-            className={`shrink-0 rounded-lg px-4 py-2 text-sm font-medium ${
-              historyTab === "confirmed"
-                ? "bg-[#54245E] text-white"
-                : "bg-gray-100 text-gray-600"
-            }`}
-          >
-            Customer-Confirmed
-          </button>
+        <div className="mt-4 rounded-xl bg-gray-50 p-5">
+          {worker.confirmed_jobs > 0 ? (
+            <>
+              <p className="font-semibold text-green-700">
+                {worker.confirmed_jobs} customer-confirmed
+                job(s) recorded
+              </p>
 
-          <button
-            onClick={() => setHistoryTab("reported")}
-            className={`shrink-0 rounded-lg px-4 py-2 text-sm font-medium ${
-              historyTab === "reported"
-                ? "bg-[#54245E] text-white"
-                : "bg-gray-100 text-gray-600"
-            }`}
-          >
-            Worker-Reported
-          </button>
+              <p className="mt-2 text-sm text-gray-500">
+                This count is retrieved from the KAAM database.
+                Individual job records are not currently exposed
+                through the public profile API.
+              </p>
+            </>
+          ) : (
+            <p className="text-sm text-gray-500">
+              {worker.confirmed_jobs === 0
+                ? "No customer-confirmed jobs recorded yet."
+                : "Confirmed job count is unavailable."}
+            </p>
+          )}
         </div>
 
-        <div className="mt-5 space-y-4">
-          {historyTab === "confirmed" && (
-            worker.confirmedHistory.length > 0 ? (
-              worker.confirmedHistory.map((job, index) => (
-                <WorkItem
-                  key={index}
-                  job={job}
-                  confirmed
-                />
-              ))
-            ) : (
-              <p className="py-8 text-center text-sm text-gray-500">
-                No customer-confirmed jobs available.
-              </p>
-            )
-          )}
-
-          {historyTab === "reported" && (
-            worker.reportedHistory.length > 0 ? (
-              worker.reportedHistory.map((job, index) => (
-                <WorkItem key={index} job={job} />
-              ))
-            ) : (
-              <p className="py-8 text-center text-sm text-gray-500">
-                No worker-reported jobs available.
-              </p>
-            )
-          )}
+        <div className="mt-4 rounded-xl bg-amber-50 p-4 text-xs leading-5 text-amber-800">
+          KAAM currently uses a demonstration verification
+          workflow. Customer confirmations are simulated
+          and do not constitute independently authenticated
+          customer responses.
         </div>
       </section>
 
-      {/* Feedback information */}
-
-      <div className="rounded-xl bg-gray-50 p-4 text-center">
+      <div className="rounded-xl bg-gray-100 p-4 text-center">
         <p className="text-xs leading-5 text-gray-500">
-          Worker information and work history are displayed
-          for reference. Customer feedback submission is not
-          available on this website.
+          This is a public professional identity profile.
+          Private mobile numbers and payment information
+          are not displayed.
         </p>
       </div>
     </div>
   );
 }
 
-// Main Customer Page
-
 export default function CustomerPage() {
+  const navigate = useNavigate();
+
+  const [workers, setWorkers] = useState([]);
   const [search, setSearch] = useState("");
   const [profession, setProfession] = useState("All Professions");
   const [location, setLocation] = useState("All Locations");
-  const [selectedWorker, setSelectedWorker] = useState(null);
 
-  // Search by name, KAAM ID, profession, city, or area.
+  const [selectedWorker, setSelectedWorker] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  async function loadWorkers() {
+    setLoading(true);
+    setError("");
+
+    try {
+      const result = await api("/api/customers/workers");
+
+      const list = Array.isArray(result) ? result : [];
+
+      const enrichedWorkers = await Promise.all(
+        list.map(async (worker) => {
+          try {
+            const profile = await api(
+              `/api/public/workers/${encodeURIComponent(
+                worker.kaam_id
+              )}`
+            );
+
+            return {
+              ...worker,
+              ...profile,
+            };
+          } catch {
+            return worker;
+          }
+        })
+      );
+
+      setWorkers(enrichedWorkers);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadWorkers();
+  }, []);
+
+  const professions = useMemo(
+    () => [
+      "All Professions",
+      ...new Set(
+        workers
+          .map((worker) => worker.profession)
+          .filter(Boolean)
+      ),
+    ],
+    [workers]
+  );
+
+  const locations = useMemo(
+    () => [
+      "All Locations",
+      ...new Set(
+        workers
+          .map((worker) => worker.city)
+          .filter(Boolean)
+      ),
+    ],
+    [workers]
+  );
 
   const filteredWorkers = useMemo(() => {
     const query = search.trim().toLowerCase();
 
     return workers.filter((worker) => {
+      const searchable = [
+        worker.full_name,
+        worker.kaam_id,
+        worker.profession,
+        worker.city,
+        worker.locality,
+        ...(worker.skills || []),
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+
       const matchesSearch =
         !query ||
-        worker.name.toLowerCase().includes(query) ||
-        worker.id.toLowerCase().includes(query) ||
-        worker.profession.toLowerCase().includes(query) ||
-        worker.location.toLowerCase().includes(query) ||
-        worker.area.toLowerCase().includes(query);
+        query
+          .split(/\s+/)
+          .every((word) => searchable.includes(word));
 
       const matchesProfession =
         profession === "All Professions" ||
@@ -599,7 +435,7 @@ export default function CustomerPage() {
 
       const matchesLocation =
         location === "All Locations" ||
-        worker.location === location;
+        worker.city === location;
 
       return (
         matchesSearch &&
@@ -607,35 +443,126 @@ export default function CustomerPage() {
         matchesLocation
       );
     });
-  }, [search, profession, location]);
+  }, [workers, search, profession, location]);
 
-  const clearFilters = () => {
+  function clearFilters() {
     setSearch("");
     setProfession("All Professions");
     setLocation("All Locations");
-  };
+    setNotice("");
+  }
 
-  const goToTop = () => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+  async function openWorkerProfile(worker) {
+    setProfileLoading(true);
+    setError("");
 
-  const openWorkerProfile = (worker) => {
-    setSelectedWorker(worker);
-    goToTop();
-  };
+    try {
+      const profile = await api(
+        `/api/public/workers/${encodeURIComponent(
+          worker.kaam_id
+        )}`
+      );
 
-  const backToSearch = () => {
+      setSelectedWorker({
+        ...worker,
+        ...profile,
+      });
+
+      window.scrollTo({
+        top: 0,
+        behavior: "smooth",
+      });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setProfileLoading(false);
+    }
+  }
+
+  function backToSearch() {
     setSelectedWorker(null);
-    goToTop();
-  };
+    setError("");
+
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  }
+
+  function handleVoiceTranscript(transcript) {
+    const spoken = String(transcript || "").trim();
+
+    if (!spoken) return;
+
+    const lower = spoken.toLowerCase();
+
+    if (
+      lower.includes("clear search") ||
+      lower.includes("clear filters")
+    ) {
+      clearFilters();
+      backToSearch();
+      return;
+    }
+
+    if (
+      lower.includes("go back") ||
+      lower.includes("back to search")
+    ) {
+      backToSearch();
+      return;
+    }
+
+    setSelectedWorker(null);
+    setProfession("All Professions");
+    setLocation("All Locations");
+
+    const professionMatch = professions
+      .filter((item) => item !== "All Professions")
+      .find((item) =>
+        lower.includes(item.toLowerCase())
+      );
+
+    const cityMatch = locations
+      .filter((item) => item !== "All Locations")
+      .find((item) =>
+        lower.includes(item.toLowerCase())
+      );
+
+    if (professionMatch || cityMatch) {
+      setSearch("");
+
+      if (professionMatch) {
+        setProfession(professionMatch);
+      }
+
+      if (cityMatch) {
+        setLocation(cityMatch);
+      }
+
+      setNotice(
+        `Searching for ${
+          professionMatch || "professionals"
+        }${cityMatch ? ` in ${cityMatch}` : ""}.`
+      );
+    } else {
+      const cleaned = spoken
+        .replace(
+          /\b(find|show|search|for|me|a|an|the|please|in)\b/gi,
+          " "
+        )
+        .replace(/\s+/g, " ")
+        .trim();
+
+      setSearch(cleaned || spoken);
+      setNotice(`Searching for: ${cleaned || spoken}`);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-[#f8f6fa]">
-
-      {/* Header */}
-
       <header className="sticky top-0 z-30 border-b border-gray-200 bg-white">
-        <div className="mx-auto flex max-w-7xl items-center px-4 py-4 sm:px-7">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-7">
           <button
             onClick={backToSearch}
             className="flex items-center gap-3"
@@ -648,21 +575,66 @@ export default function CustomerPage() {
               KAAM
             </span>
           </button>
+
+          <button
+            onClick={() => navigate("/")}
+            className="flex items-center gap-2 text-sm font-medium text-gray-600 hover:text-[#54245E]"
+          >
+            <ArrowLeft size={17} />
+            Home
+          </button>
         </div>
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-7 sm:px-7 sm:py-10">
+        {error && (
+          <div className="mb-5 flex items-center justify-between gap-3 rounded-xl bg-red-50 p-4 text-sm text-red-700">
+            <span>{error}</span>
 
-        {selectedWorker ? (
+            <button
+              onClick={() =>
+                selectedWorker
+                  ? openWorkerProfile(selectedWorker)
+                  : loadWorkers()
+              }
+              className="font-semibold underline"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {notice && (
+          <div className="mb-5 flex items-center justify-between rounded-xl bg-purple-50 p-4 text-sm text-[#54245E]">
+            {notice}
+
+            <button
+              onClick={() => setNotice("")}
+              aria-label="Dismiss notification"
+            >
+              <X size={18} />
+            </button>
+          </div>
+        )}
+
+        {profileLoading ? (
+          <div className={`${cardClass} py-20 text-center`}>
+            <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-purple-200 border-t-[#54245E]" />
+
+            <p className="mt-4 text-sm text-gray-500">
+              Loading professional profile...
+            </p>
+          </div>
+        ) : selectedWorker ? (
           <WorkerProfile
             worker={selectedWorker}
             onBack={backToSearch}
+            onRefresh={() =>
+              openWorkerProfile(selectedWorker)
+            }
           />
         ) : (
           <div className="space-y-8">
-
-            {/* Hero */}
-
             <section className="rounded-3xl bg-[#54245E] px-6 py-10 text-white sm:px-10 sm:py-14">
               <p className="text-sm font-medium text-purple-200">
                 Welcome to KAAM
@@ -673,27 +645,41 @@ export default function CustomerPage() {
               </h1>
 
               <p className="mt-4 max-w-xl text-sm leading-7 text-purple-100 sm:text-base">
-                Discover skilled workers, explore their professional
-                profiles and review their verified work history
-                before making your decision.
+                Discover skilled workers, explore their
+                professional identities and review their
+                recorded work evidence before making your
+                decision.
               </p>
+
+              <div className="mt-6 flex items-center gap-3 rounded-xl bg-white/10 p-4">
+                <Mic size={25} />
+
+                <div>
+                  <p className="font-semibold">
+                    Search using your voice
+                  </p>
+
+                  <p className="mt-1 text-xs text-purple-100">
+                    Tap the microphone and say
+                    "Find an electrician in Bengaluru".
+                  </p>
+                </div>
+              </div>
             </section>
 
-            {/* Search */}
-
-            <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-7">
+            <section className={cardClass}>
               <div className="mb-5">
                 <h2 className="text-lg font-bold text-gray-900">
                   Find Skilled Professionals
                 </h2>
 
                 <p className="mt-1 text-sm text-gray-500">
-                  Search by worker name, KAAM ID, profession, city or area.
+                  Search by worker name, KAAM ID, profession,
+                  skill, city or area.
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
-
+              <div className="grid gap-4 md:grid-cols-12">
                 <div className="relative md:col-span-6">
                   <Search
                     size={19}
@@ -703,17 +689,21 @@ export default function CustomerPage() {
                   <input
                     type="text"
                     value={search}
-                    onChange={(e) => setSearch(e.target.value)}
+                    onChange={(e) =>
+                      setSearch(e.target.value)
+                    }
                     placeholder="Name, KAAM ID, profession or area..."
-                    className="w-full rounded-xl border border-gray-300 py-3.5 pl-11 pr-4 text-sm outline-none transition focus:border-[#54245E] focus:ring-2 focus:ring-[#54245E]/10"
+                    className={`${inputClass} pl-11`}
                   />
                 </div>
 
                 <div className="md:col-span-3">
                   <select
                     value={profession}
-                    onChange={(e) => setProfession(e.target.value)}
-                    className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3.5 text-sm outline-none focus:border-[#54245E]"
+                    onChange={(e) =>
+                      setProfession(e.target.value)
+                    }
+                    className={inputClass}
                   >
                     {professions.map((item) => (
                       <option key={item} value={item}>
@@ -726,8 +716,10 @@ export default function CustomerPage() {
                 <div className="md:col-span-2">
                   <select
                     value={location}
-                    onChange={(e) => setLocation(e.target.value)}
-                    className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3.5 text-sm outline-none focus:border-[#54245E]"
+                    onChange={(e) =>
+                      setLocation(e.target.value)
+                    }
+                    className={inputClass}
                   >
                     {locations.map((item) => (
                       <option key={item} value={item}>
@@ -739,25 +731,27 @@ export default function CustomerPage() {
 
                 <button
                   onClick={clearFilters}
-                  className="flex items-center justify-center gap-2 rounded-xl border border-gray-300 px-4 py-3 text-sm font-medium text-gray-600 hover:bg-gray-50 md:col-span-1"
-                  title="Clear filters"
+                  className="flex items-center justify-center gap-2 rounded-xl border border-gray-300 px-4 py-3 text-sm text-gray-600 hover:bg-gray-50 md:col-span-1"
+                  aria-label="Clear filters"
                 >
-                  <X size={17} />
-                  <span className="md:hidden">Clear filters</span>
+                  <X size={18} />
+
+                  <span className="md:hidden">
+                    Clear filters
+                  </span>
                 </button>
               </div>
             </section>
 
-            {/* Evidence explanation */}
-
-            <section className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <section className="grid gap-4 md:grid-cols-3">
               <div className="rounded-xl border border-blue-100 bg-blue-50 p-4">
                 <h3 className="font-semibold text-blue-800">
                   Self-Declared Experience
                 </h3>
 
                 <p className="mt-2 text-sm leading-6 text-blue-700">
-                  Experience claimed by the worker. Not independently verified.
+                  Experience claimed by the worker.
+                  Not independently verified.
                 </p>
               </div>
 
@@ -767,7 +761,8 @@ export default function CustomerPage() {
                 </h3>
 
                 <p className="mt-2 text-sm leading-6 text-amber-700">
-                  Jobs submitted by workers. These may be awaiting customer confirmation.
+                  Jobs submitted by workers that may be
+                  awaiting customer confirmation.
                 </p>
               </div>
 
@@ -777,12 +772,11 @@ export default function CustomerPage() {
                 </h3>
 
                 <p className="mt-2 text-sm leading-6 text-green-700">
-                  Jobs independently confirmed by customers.
+                  Jobs marked as confirmed through the
+                  current demo verification workflow.
                 </p>
               </div>
             </section>
-
-            {/* Worker listings */}
 
             <section>
               <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -792,17 +786,60 @@ export default function CustomerPage() {
                   </h2>
 
                   <p className="mt-1 text-sm text-gray-500">
-                    Explore worker profiles and their work evidence.
+                    Explore registered KAAM workers.
                   </p>
                 </div>
 
-                <span className="rounded-full bg-purple-50 px-3 py-2 text-sm font-semibold text-[#54245E]">
-                  {filteredWorkers.length} Workers Found
-                </span>
+                <div className="flex items-center gap-3">
+                  {!loading && (
+                    <span className="rounded-full bg-purple-50 px-3 py-2 text-sm font-semibold text-[#54245E]">
+                      {filteredWorkers.length} Workers Found
+                    </span>
+                  )}
+
+                  <button
+                    onClick={loadWorkers}
+                    disabled={loading}
+                    className="rounded-xl border bg-white p-3 text-gray-600 disabled:opacity-50"
+                    aria-label="Refresh workers"
+                  >
+                    <RefreshCw
+                      size={18}
+                      className={
+                        loading ? "animate-spin" : ""
+                      }
+                    />
+                  </button>
+                </div>
               </div>
 
-              {filteredWorkers.length === 0 ? (
-                <div className="rounded-2xl border border-gray-200 bg-white px-5 py-16 text-center">
+              {loading ? (
+                <div className={`${cardClass} py-16 text-center`}>
+                  <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-purple-200 border-t-[#54245E]" />
+
+                  <p className="mt-4 text-sm text-gray-500">
+                    Loading registered workers...
+                  </p>
+                </div>
+              ) : error && workers.length === 0 ? (
+                <div className={`${cardClass} py-16 text-center`}>
+                  <h3 className="font-semibold">
+                    Unable to load workers
+                  </h3>
+
+                  <p className="mt-2 text-sm text-gray-500">
+                    Please check that the backend is running.
+                  </p>
+
+                  <button
+                    onClick={loadWorkers}
+                    className={`${buttonClass} mt-5`}
+                  >
+                    Try Again
+                  </button>
+                </div>
+              ) : filteredWorkers.length === 0 ? (
+                <div className={`${cardClass} py-16 text-center`}>
                   <Search
                     size={38}
                     className="mx-auto text-gray-300"
@@ -813,30 +850,31 @@ export default function CustomerPage() {
                   </h3>
 
                   <p className="mt-2 text-sm text-gray-500">
-                    Try another name, KAAM ID, profession or location.
+                    Try another name, profession, KAAM ID
+                    or location.
                   </p>
 
                   <button
                     onClick={clearFilters}
-                    className="mt-5 rounded-xl bg-[#54245E] px-5 py-3 text-sm font-semibold text-white"
+                    className={`${buttonClass} mt-5`}
                   >
                     Clear Search
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+                <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
                   {filteredWorkers.map((worker) => (
                     <WorkerCard
-                      key={worker.id}
+                      key={worker.kaam_id}
                       worker={worker}
-                      onViewProfile={() => openWorkerProfile(worker)}
+                      onViewProfile={() =>
+                        openWorkerProfile(worker)
+                      }
                     />
                   ))}
                 </div>
               )}
             </section>
-
-            {/* Footer */}
 
             <footer className="border-t border-gray-200 pt-6 text-center">
               <p className="text-sm font-semibold text-[#54245E]">
@@ -844,17 +882,18 @@ export default function CustomerPage() {
               </p>
 
               <p className="mt-2 text-xs text-gray-400">
-                Explore professionals. Review their work evidence.
-                Make informed decisions.
+                Explore professionals. Review their work
+                evidence. Make informed decisions.
               </p>
             </footer>
           </div>
         )}
       </main>
 
-      {/* Floating Voice Button */}
-
-      <FloatingVoiceButton />
+      <FloatingVoiceButton
+        onTranscript={handleVoiceTranscript}
+        language="en-IN"
+      />
     </div>
   );
 }

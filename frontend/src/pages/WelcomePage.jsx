@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -13,6 +12,19 @@ import {
 
 import FloatingVoiceButton from "../components/voice/FloatingVoiceButton";
 
+const API_BASE = import.meta.env.DEV ? "http://localhost:8000" : "";
+
+async function api(path, body) {
+  const response = await fetch(`${API_BASE}${path}`, body === undefined ? {} : {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Request failed. Please try again.");
+  return data;
+}
+
 export default function WelcomePage() {
   const navigate = useNavigate();
 
@@ -22,67 +34,66 @@ export default function WelcomePage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const [demoOtp, setDemoOtp] = useState("");
+  const [requestedPhone, setRequestedPhone] = useState("");
+
   // Handle voice input
   const handleVoiceTranscript = (transcript) => {
     const spokenText = transcript.trim();
 
     setError("");
 
+    if (loading) return;
     if (!otpSent) {
-      setIdentifier(spokenText.toUpperCase());
+      setIdentifier(spokenText.replace(/\D/g, "").slice(0, 10));
     } else {
       const digits = spokenText.replace(/\D/g, "");
       setOtp(digits.slice(0, 6));
     }
   };
 
-  // Request OTP (Prototype simulation)
-  const handleSendOTP = () => {
+  const handleSendOTP = async () => {
     setError("");
-
-    const value = identifier.trim();
-
-    if (!value) {
-      setError("Please enter your KAAM ID or mobile number.");
+    const phone = identifier.trim();
+    if (!/^\d{10}$/.test(phone)) {
+      setError("Enter your registered 10-digit mobile number.");
       return;
     }
-
-    const isMobile = /^\d{10}$/.test(value);
-    const isKaamId = /^KAAM[-]?[A-Z0-9]+$/i.test(value);
-
-    if (!isMobile && !isKaamId) {
-      setError("Enter a valid 10-digit mobile number or KAAM ID.");
-      return;
-    }
-
     setLoading(true);
-
-    setTimeout(() => {
+    try {
+      const data = await api("/api/auth/otp/request", { phone });
+      setRequestedPhone(phone);
+      setDemoOtp(data.demo_otp || "");
       setOtpSent(true);
+    } catch (err) {
+      setError(err.message);
+    } finally {
       setLoading(false);
-      setError("");
-    }, 700);
+    }
   };
 
-  // Verify OTP
-  const handleLogin = () => {
+  const handleLogin = async () => {
     setError("");
-
     if (!/^\d{6}$/.test(otp)) {
-      setError("Please enter a valid 6-digit OTP.");
+      setError("Enter a valid 6-digit OTP.");
       return;
     }
-
-    // Demo-only OTP verification
-    if (otp !== "123456") {
-      setError("Incorrect OTP. Please try again.");
-      return;
+    setLoading(true);
+    try {
+      const result = await api("/api/auth/otp/verify", { phone: requestedPhone, otp });
+      if (!result.verified) throw new Error("OTP verification failed.");
+      const worker = await api(`/api/workers/me?phone=${encodeURIComponent(requestedPhone)}`);
+      if (!worker.kaam_id) throw new Error("Worker profile not found.");
+      localStorage.setItem("kaam_worker_session", JSON.stringify({ phone: requestedPhone, kaam_id: worker.kaam_id }));
+      navigate("/worker/dashboard", {
+        replace: true,
+        state: { identifier: requestedPhone, worker },
+      });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
     }
-
-    navigate("/worker/dashboard", {
-      replace: true,
-      state: { identifier },
-    });
   };
 
   return (
@@ -159,15 +170,14 @@ export default function WelcomePage() {
               </h2>
 
               <p className="mt-3 max-w-sm text-center text-sm leading-6 text-gray-500">
-                Sign in using your permanent KAAM ID or registered
-                mobile number.
+                Sign in using your registered mobile number.
               </p>
 
               {/* IDENTIFIER INPUT */}
               <div className="mt-8 w-full max-w-sm">
 
                 <label className="mb-2 block text-sm font-semibold text-gray-700">
-                  KAAM ID / Mobile Number
+                  Mobile Number
                 </label>
 
                 <div className="flex items-center gap-3 rounded-xl border border-gray-300 px-4 py-3 focus-within:border-[#54245E] focus-within:ring-2 focus-within:ring-[#54245E]/20">
@@ -183,8 +193,8 @@ export default function WelcomePage() {
                       setOtp("");
                       setError("");
                     }}
-                    disabled={otpSent}
-                    placeholder="Enter KAAM ID or mobile number"
+                    disabled={otpSent || loading}
+                    placeholder="Enter registered mobile number"
                     className="w-full min-w-0 bg-transparent text-sm outline-none disabled:text-gray-500"
                   />
 
@@ -214,7 +224,7 @@ export default function WelcomePage() {
                         </h3>
 
                         <p className="mt-1 text-xs text-gray-500">
-                          Enter the 6-digit OTP sent to your registered mobile.
+                          {demoOtp ? `Demo OTP: ${demoOtp} (no SMS sent)` : "Enter your 6-digit OTP."}
                         </p>
                       </div>
 
@@ -237,14 +247,16 @@ export default function WelcomePage() {
                     <button
                       type="button"
                       onClick={handleLogin}
+                      disabled={loading}
                       className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#54245E] px-5 py-3.5 font-semibold text-white transition hover:bg-[#401847]"
                     >
-                      Verify & Login
+                      {loading ? "Verifying..." : "Verify & Login"}
                       <ArrowRight size={18} />
                     </button>
 
                     <button
                       type="button"
+                      disabled={loading}
                       onClick={() => {
                         setOtpSent(false);
                         setOtp("");
@@ -253,11 +265,11 @@ export default function WelcomePage() {
                       className="mt-4 flex w-full items-center justify-center gap-2 text-sm font-medium text-[#54245E] hover:underline"
                     >
                       <ArrowLeft size={15} />
-                      Change KAAM ID / Mobile Number
+                      Change Mobile Number
                     </button>
 
                     <p className="mt-3 text-center text-xs text-gray-400">
-                      Didn't receive OTP? Resend functionality will be connected to the backend.
+                      To request another OTP, change or re-enter your mobile number.
                     </p>
 
                   </div>
@@ -271,7 +283,7 @@ export default function WelcomePage() {
                 )}
 
                 <p className="mt-6 text-center text-xs leading-5 text-gray-400">
-                  Secure access to your KAAM professional identity.
+                  Demo login — not production authentication.
                 </p>
 
               </div>

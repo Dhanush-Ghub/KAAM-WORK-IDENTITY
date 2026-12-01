@@ -25,3 +25,18 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# Database
+backend/data/
+*.db
+
+# Environment secrets
+.env
+.env.*
+!.env.example
